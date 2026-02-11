@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自动化测试平台 - Pro (多机编号版)</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus/dist/index.css" />
+    <script src="https://cdn.jsdelivr.net/npm/element-plus/dist/index.full.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@element-plus/icons-vue"></script>
+
+    <style>
+        :root { --header-height: 60px; --primary-color: #409EFF; --bg-color: #f0f2f5; --console-bg: #1e1e1e; }
+        body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-color); height: 100vh; overflow: hidden; }
+        #app, .main-layout { height: 100%; }
+        
+        .app-header { background-color: #001529; color: white; height: var(--header-height) !important; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+        .logo-area { display: flex; align-items: center; font-size: 20px; font-weight: 600; }
+        .status-wrapper { display: flex; align-items: center; height: 100%; gap: 12px; }
+        .agent-tag { display: inline-flex !important; align-items: center !important; justify-content: center !important; height: 28px !important; padding: 0 10px !important; font-weight: 500; border: none !important; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; flex-shrink: 0; }
+        .dot-online { background-color: #67c23a; box-shadow: 0 0 4px #67c23a; }
+        
+        .app-main { padding: 20px; height: calc(100vh - var(--header-height)); overflow-y: auto; }
+        .custom-card { border: none; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; height: 100%; }
+        
+        .device-panel { background: #fdfdfd; border: 1px solid #ebeef5; border-radius: 6px; padding: 12px; margin-bottom: 15px; }
+        .upload-area { display: flex; gap: 10px; margin-bottom: 15px; background: #fafafa; padding: 10px; border-radius: 6px; border: 1px dashed #dcdfe6; }
+        
+        .console-container { display: flex; flex-direction: column; height: 100%; background: var(--console-bg); border-radius: 6px; overflow: hidden; }
+        .console-toolbar { background: #2d2d2d; padding: 8px 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; }
+        .console-content { flex: 1; padding: 15px; color: #d4d4d4; font-family: 'Menlo', 'Consolas', monospace; font-size: 13px; line-height: 1.5; overflow-y: auto; }
+        
+        .log-entry { margin-bottom: 10px; border-bottom: 1px solid #333; padding-bottom: 8px; }
+        .log-header { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 6px; gap: 8px; font-size: 12px; }
+        .log-time { color: #888; margin-right: 4px; }
+        .console-tag { display: inline-flex; align-items: center; justify-content: center; padding: 1px 6px; border-radius: 3px; font-size: 11px; font-weight: bold; color: #fff; height: 18px; line-height: 18px; }
+        .log-body { white-space: pre-wrap; word-break: break-all; padding-left: 4px; }
+
+        .status-icon-pass { color: #67c23a; font-weight: bold; margin-left: 8px; font-size: 16px; vertical-align: middle; cursor: pointer; }
+        .status-icon-fail { color: #f56c6c; font-weight: bold; margin-left: 8px; font-size: 16px; vertical-align: middle; cursor: pointer; }
+        
+        .result-detail-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f0f0f0; }
+        .result-detail-item:last-child { border-bottom: none; }
+        .dev-name { font-size: 12px; color: #606266; }
+        
+        .folder-row { font-weight: bold; color: #303133; background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 10px 12px; border-radius: 8px; margin: 4px 0; border-left: 4px solid #409EFF; display: flex; align-items: center; }
+        .folder-icon { color: #409EFF; font-size: 18px; margin-right: 10px; }
+        
+        .script-row { display: flex; align-items: center; padding: 10px 12px; margin: 4px 0 4px 20px; border-radius: 6px; background-color: white; border: 1px solid #ebeef5; position: relative; }
+        .script-row::before { content: ""; position: absolute; left: -10px; top: 50%; width: 8px; height: 1px; background-color: #dcdfe6; }
+        
+        .script-icon { color: #5dae8b; font-size: 16px; margin-right: 10px; flex-shrink: 0; }
+        .script-name { flex: 1; font-size: 14px; color: #303133; font-weight: 500; }
+        .script-status-container { display: flex; align-items: center; margin-left: auto; padding-left: 10px; }
+        .status-icons-wrapper { display: flex; align-items: center; gap: 4px; margin-left: 8px; }
+        
+        .file-info { display: flex; align-items: center; gap: 15px; margin-top: 4px; font-size: 12px; color: #909399; }
+        .file-info-item { display: flex; align-items: center; gap: 4px; }
+        .file-size { color: #409EFF; font-weight: 500; }
+        .file-time { color: #67c23a; }
+        
+        .sort-controls { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; padding: 10px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef; }
+        .sort-label { font-size: 13px; font-weight: 600; color: #495057; }
+        .script-details { display: flex; flex-direction: column; width: 100%; }
+        .script-main-info { display: flex; align-items: center; width: 100%; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <el-container class="main-layout">
+            <el-header class="app-header">
+                <div class="logo-area">
+                    <el-icon style="margin-right: 10px; color: #ff6700; font-size: 24px;"><Platform /></el-icon>
+                    <span>自动化测试平台</span>
+                </div>
+                <div class="status-wrapper">
+                    <template v-if="!agentConnected">
+                        <el-dropdown trigger="click">
+                            <el-button type="warning" size="small" round>Agent 离线 <el-icon class="el-icon--right"><arrow-down /></el-icon></el-button>
+                            <template #dropdown>
+                                <el-dropdown-menu>
+                                    <el-dropdown-item @click="downloadAgent('windows')">Windows 版</el-dropdown-item>
+                                    <el-dropdown-item @click="downloadAgent('linux')">Linux 版</el-dropdown-item>
+                                </el-dropdown-menu>
+                            </template>
+                        </el-dropdown>
+                    </template>
+                    <template v-else>
+                        <el-tag type="success" effect="light" class="agent-tag" style="background-color: rgba(103, 194, 58, 0.1);">
+                            <div class="status-dot dot-online"></div> Agent 在线
+                        </el-tag>
+                    </template>
+                    <el-divider direction="vertical"></el-divider>
+                    <el-button v-if="!isAdmin" type="info" size="small" plain @click="showLoginDialog = true">管理员</el-button>
+                    <el-button v-else type="danger" size="small" plain @click="logout">退出</el-button>
+                </div>
+            </el-header>
+
+            <el-main class="app-main">
+                <el-row :gutter="20" style="height: 100%;">
+                    <el-col :span="12" style="height: 100%;">
+                        <el-card class="custom-card" :body-style="{ padding: '0px', display: 'flex', flexDirection: 'column', flex: 1 }">
+                            <template #header>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span><el-icon><Document /></el-icon> 脚本库 </span>
+                                    <div style="display:flex; gap:10px;">
+                                        <el-button v-if="isAdmin" size="small" @click="showFolderDialog=true">新建分类</el-button>
+                                        <el-button type="primary" size="small" link @click="loadData" :loading="listLoading">刷新</el-button>
+                                    </div>
+                                </div>
+                            </template>
+                            
+                            <div style="padding: 20px; flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+                                <div class="device-panel">
+                                    <div style="font-size: 13px; font-weight: bold; margin-bottom: 8px; display:flex; justify-content:space-between;">
+                                        <span>📱 选择测试设备 (已选: {{ selectedDevices.length }})</span>
+                                        <el-button link type="primary" size="small" @click="selectAllDevices">全选</el-button>
+                                    </div>
+                                    <el-select v-model="selectedDevices" multiple collapse-tags collapse-tags-tooltip placeholder="请勾选设备..." style="width: 100%" :disabled="!agentConnected">
+                                        <el-option v-for="dev in devices" :key="dev.id" :label="`${dev.displayOrder}号机 - ${dev.model} (${dev.id})`" :value="dev.id">
+                                            <span style="float: left">
+                                                <el-tag size="small" type="info" effect="plain" style="margin-right: 8px;">{{ dev.displayOrder }}</el-tag>
+                                                {{ dev.model }}
+                                            </span>
+                                            <span style="float: right; color: #8492a6; font-size: 12px">{{ dev.id }}</span>
+                                        </el-option>
+                                    </el-select>
+                                </div>
+
+                                <div v-if="isAdmin" class="upload-area">
+                                    <el-select v-model="uploadCategory" placeholder="选择分类" size="small" style="width: 140px;">
+                                        <el-option v-for="f in folders" :key="f" :label="f" :value="f"></el-option>
+                                    </el-select>
+                                    <el-button size="small" type="primary" plain @click="$refs.fileInput.click()">
+                                        <el-icon style="margin-right:4px"><Upload-Filled /></el-icon> 上传脚本
+                                    </el-button>
+                                    <input type="file" ref="fileInput" @change="handleFileChange" accept=".py" style="display: none;">
+                                </div>
+
+                                <div class="sort-controls">
+                                    <span class="sort-label">排序方式:</span>
+                                    <el-radio-group v-model="sortBy" size="small" @change="handleSortChange">
+                                        <el-radio-button label="name">名称</el-radio-button>
+                                        <el-radio-button label="time">时间</el-radio-button>
+                                        <el-radio-button label="size">大小</el-radio-button>
+                                        <el-radio-button label="status">状态</el-radio-button>
+                                    </el-radio-group>
+                                    <el-switch v-model="sortDesc" size="small" active-text="降序" inactive-text="升序" @change="handleSortChange" />
+                                </div>
+
+                                <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                                    <el-input v-model="searchQuery" placeholder="搜索脚本..." clearable prefix-icon="Search" style="flex: 1"></el-input>
+                                    <el-button type="primary" :disabled="!canBatchRun" @click="runBatch" :loading="isTestRunning">
+                                        <el-icon style="margin-right:4px"><Video-Play /></el-icon> 一键运行
+                                    </el-button>
+                                    <el-button v-if="isAdmin" type="danger" plain :disabled="selectedScripts.length === 0" @click="batchDeleteScripts">
+                                        <el-icon><Delete /></el-icon> 删脚本
+                                    </el-button>
+                                </div>
+
+                                <div style="flex: 1; overflow-y: auto;">
+                                    <el-table 
+                                        ref="scriptTableRef" 
+                                        :data="sortedTreeData" 
+                                        row-key="id" 
+                                        stripe 
+                                        size="small" 
+                                        default-expand-all
+                                        @selection-change="handleSelectionChange"
+                                        @select="handleSelect"
+                                        @select-all="handleSelectAll"
+                                        @row-click="handleRowClick">
+                                        
+                                        <el-table-column type="selection" width="40"></el-table-column>
+                                        
+                                        <el-table-column label="脚本信息" show-overflow-tooltip>
+                                            <template #default="{ row }">
+                                                <div v-if="row.isFolder" class="folder-row">
+                                                    <el-icon class="folder-icon"><Folder /></el-icon> 
+                                                    <span style="flex: 1">{{ row.name }}</span>
+                                                    <span v-if="row.children && row.children.length > 0" style="font-size: 12px; color: #909399; background: white; padding: 2px 8px; border-radius: 10px; margin-left: 8px;">
+                                                        {{ row.children.length }} 个脚本
+                                                    </span>
+                                                </div>
+                                                
+                                                <div v-else class="script-row">
+                                                    <div class="script-details">
+                                                        <div class="script-main-info">
+                                                            <el-icon class="script-icon"><Document /></el-icon> 
+                                                            <span class="script-name">{{ row.name }}</span>
+                                                            
+                                                            <div class="script-status-container">
+                                                                <template v-if="getAggregateStatus(row.path)">
+                                                                    <el-popover placement="right" title="各设备执行详情" :width="250" trigger="hover">
+                                                                        <template #reference>
+                                                                            <div class="status-icons-wrapper">
+                                                                                <el-icon v-if="getAggregateStatus(row.path) === 'PASS'" class="status-icon-pass"><Check /></el-icon>
+                                                                                <el-icon v-else-if="getAggregateStatus(row.path) === 'FAIL'" class="status-icon-fail"><Close /></el-icon>
+                                                                                <el-icon v-else class="is-loading" style="color:#409EFF; font-weight:bold;"><Loading /></el-icon>
+                                                                            </div>
+                                                                        </template>
+                                                                        <div v-if="detailedResults[row.path]">
+                                                                            <div v-for="(status, devId) in detailedResults[row.path]" :key="devId" class="result-detail-item">
+                                                                                <div class="dev-name">
+                                                                                    {{ getDisplayOrder(devId) }}号机 - {{ getDeviceModel(devId) }}
+                                                                                    <br>
+                                                                                    <span style="font-size:10px; color:#999">{{ devId }}</span>
+                                                                                </div>
+                                                                                <el-tag v-if="status === 'PASS'" type="success" size="small">PASS</el-tag>
+                                                                                <el-tag v-else-if="status === 'FAIL'" type="danger" size="small">FAIL</el-tag>
+                                                                                <el-tag v-else type="primary" size="small"><el-icon class="is-loading"><Loading /></el-icon></el-tag>
+                                                                            </div>
+                                                                        </div>
+                                                                    </el-popover>
+                                                                </template>
+                                                            </div>
+                                                        </div>
+                                                        
+                                                        <div class="file-info">
+                                                            <span class="file-info-item">
+                                                                <el-icon size="12"><Timer /></el-icon>
+                                                                <span class="file-time">{{ formatTime(row.modified) }}</span>
+                                                            </span>
+                                                            <span class="file-info-item">
+                                                                <el-icon size="12"><DataLine /></el-icon>
+                                                                <span class="file-size">{{ formatSize(row.size) }}</span>
+                                                            </span>
+                                                            <span class="file-info-item">
+                                                                <el-icon size="12"><FolderOpened /></el-icon>
+                                                                <span>{{ row.category }}</span>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </el-table-column>
+
+                                        <el-table-column width="100" align="right" label="操作">
+                                            <template #default="{ row }">
+                                                <div v-if="row.isFolder">
+                                                    <el-tooltip content="删除此目录及所有脚本" placement="top" v-if="isAdmin && row.name !== '默认分类'">
+                                                        <el-button size="small" type="danger" link @click="deleteFolder(row.name)">
+                                                            <el-icon><Delete /></el-icon>
+                                                        </el-button>
+                                                    </el-tooltip>
+                                                    <el-tag v-if="row.name === '默认分类'" type="info" size="small">系统默认</el-tag>
+                                                </div>
+                                                <div v-else>
+                                                    <el-button size="small" type="primary" link @click="runSingle(row)">运行</el-button>
+                                                </div>
+                                            </template>
+                                        </el-table-column>
+                                    </el-table>
+                                </div>
+                            </div>
+                        </el-card>
+                    </el-col>
+
+                    <el-col :span="12" style="height: 100%;">
+                        <el-card class="custom-card" :body-style="{ padding: '0px', height: '100%' }">
+                            <template #header>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span><el-icon><Monitor /></el-icon> 执行日志</span>
+                                    <div>
+                                        <span style="font-size: 12px; color: #999; margin-right: 10px;">{{ logStatusText }}</span>
+                                        <el-button size="small" type="info" link @click="clearConsole">清空</el-button>
+                                    </div>
+                                </div>
+                            </template>
+                            <div class="console-container">
+                                <div class="console-toolbar">
+                                    <div style="display: flex; gap: 6px;"><div class="dot dot-red" style="width:12px;height:12px;border-radius:50%;background:#ff5f56"></div><div class="dot dot-yellow" style="width:12px;height:12px;border-radius:50%;background:#ffbd2e"></div><div class="dot dot-green" style="width:12px;height:12px;border-radius:50%;background:#27c93f"></div></div>
+                                </div>
+                                <div class="console-content" ref="consoleRef" v-html="consoleHtml"></div>
+                            </div>
+                        </el-card>
+                    </el-col>
+                </el-row>
+            </el-main>
+
+            <el-dialog v-model="showLoginDialog" title="管理员登录" width="300px" center>
+                <el-form :model="loginForm">
+                    <el-form-item><el-input v-model="loginForm.username" placeholder="用户名 (admin)"></el-input></el-form-item>
+                    <el-form-item><el-input v-model="loginForm.password" type="password" placeholder="密码 (123456)" show-password></el-input></el-form-item>
+                </el-form>
+                <template #footer>
+                    <el-button @click="showLoginDialog = false">取消</el-button>
+                    <el-button type="primary" @click="handleLogin">登录</el-button>
+                </template>
+            </el-dialog>
+
+            <el-dialog v-model="showFolderDialog" title="新建分类" width="300px">
+                <el-input v-model="newFolderName" placeholder="请输入分类名称"></el-input>
+                <template #footer>
+                    <el-button @click="showFolderDialog = false">取消</el-button>
+                    <el-button type="primary" @click="createFolder">确定</el-button>
+                </template>
+            </el-dialog>
+        </el-container>
+    </div>
+
+    <script>
+        const SERVER_HOST = window.location.hostname || "127.0.0.1";
+        const SERVER_PORT = "8000";
+        const SERVER_API = `http://${SERVER_HOST}:${SERVER_PORT}/api`;
+        const LOCAL_API = "http://127.0.0.1:55555";
+
+        const { createApp, ref, reactive, computed, watch, nextTick, onMounted } = Vue;
+        const { Platform, Download, Monitor, VideoPlay, Delete, UploadFilled, Search, User, SwitchButton, ArrowDown, Document, Check, Close, Loading, Folder, Timer, DataLine, FolderOpened } = ElementPlusIconsVue;
+        
+        const app = createApp({
+            setup() {
+                const isAdmin = ref(false);
+                const showLoginDialog = ref(false);
+                const showFolderDialog = ref(false);
+                const newFolderName = ref("");
+                const loginForm = reactive({ username: '', password: '' });
+                const agentConnected = ref(false);
+                
+                const devices = ref([]);
+                const selectedDevices = ref([]);
+                const scripts = ref([]);
+                const folders = ref([]);
+                const uploadCategory = ref("默认分类");
+                const selectedScripts = ref([]);
+                
+                const sortBy = ref('name');
+                const sortDesc = ref(false);
+                
+                const detailedResults = reactive({});
+                
+                const listLoading = ref(false);
+                const isTestRunning = ref(false);
+                const searchQuery = ref('');
+                const consoleRef = ref(null);
+                const logs = ref([]); 
+                const activeTasks = ref(0);
+                const scriptTableRef = ref(null);
+
+                const loadData = async () => {
+                    logs.value = [];
+                    for (const key in detailedResults) delete detailedResults[key];
+                    listLoading.value = true;
+                    try {
+                        const [sRes, fRes] = await Promise.all([
+                            axios.get(`${SERVER_API}/scripts?details=true`),
+                            axios.get(`${SERVER_API}/folders`)
+                        ]);
+                        scripts.value = sRes.data.map(script => ({
+                            ...script,
+                            modified: script.modified || new Date().toISOString(),
+                            size: script.size || 1024,
+                        }));
+                        folders.value = fRes.data;
+                        if (!folders.value.includes(uploadCategory.value) && folders.value.length > 0) {
+                            uploadCategory.value = folders.value[0];
+                        }
+                    } catch (e) { console.error(e); }
+                    finally { listLoading.value = false; }
+                };
+
+                const treeData = computed(() => {
+                    const groups = {};
+                    scripts.value.forEach(script => {
+                        if (searchQuery.value && !script.name.toLowerCase().includes(searchQuery.value.toLowerCase())) return;
+                        if (!groups[script.category]) {
+                            groups[script.category] = { id: `folder_${script.category}`, name: script.category, isFolder: true, children: [] };
+                        }
+                        groups[script.category].children.push({
+                            id: script.path, name: script.name, path: script.path, category: script.category, modified: script.modified, size: script.size, isFolder: false
+                        });
+                    });
+                    folders.value.forEach(f => {
+                         if (!groups[f] && (!searchQuery.value || f.toLowerCase().includes(searchQuery.value.toLowerCase()))) {
+                             groups[f] = { id: `folder_${f}`, name: f, isFolder: true, children: [] };
+                         }
+                    });
+                    return Object.values(groups).sort((a,b) => a.name.localeCompare(b.name));
+                });
+
+                const sortedTreeData = computed(() => {
+                    const data = [...treeData.value];
+                    data.forEach(folder => {
+                        if (folder.children && folder.children.length > 0) {
+                            folder.children.sort((a, b) => {
+                                let aValue, bValue;
+                                switch (sortBy.value) {
+                                    case 'name': aValue = a.name.toLowerCase(); bValue = b.name.toLowerCase(); break;
+                                    case 'time': aValue = new Date(a.modified).getTime(); bValue = new Date(b.modified).getTime(); break;
+                                    case 'size': aValue = a.size || 0; bValue = b.size || 0; break;
+                                    case 'status': 
+                                        const statusOrder = { 'RUNNING': 0, 'FAIL': 1, 'PASS': 2, null: 3 };
+                                        aValue = statusOrder[getAggregateStatus(a.path)] || 3;
+                                        bValue = statusOrder[getAggregateStatus(b.path)] || 3;
+                                        break;
+                                    default: aValue = a.name.toLowerCase(); bValue = b.name.toLowerCase();
+                                }
+                                if (aValue < bValue) return sortDesc.value ? 1 : -1;
+                                if (aValue > bValue) return sortDesc.value ? -1 : 1;
+                                return 0;
+                            });
+                        }
+                    });
+                    return data;
+                });
+
+                const checkAgent = async () => {
+                    if (activeTasks.value > 0) return;
+                    try {
+                        await axios.get(`${LOCAL_API}/ping`, { timeout: 2000 });
+                        agentConnected.value = true;
+                        if (devices.value.length === 0) loadLocalDevices();
+                    } catch { agentConnected.value = false; }
+                };
+
+                const loadLocalDevices = async () => {
+                    try {
+                        const res = await axios.get(`${LOCAL_API}/devices`, { timeout: 3000 });
+                        // 核心修改点：给设备增加序列号
+                        devices.value = res.data.map((dev, index) => ({
+                            ...dev,
+                            displayOrder: index + 1
+                        }));
+                        
+                        if (selectedDevices.value.length === 0 && devices.value.length > 0) {
+                            selectedDevices.value.push(devices.value[0].id);
+                        }
+                    } catch {}
+                };
+
+                const selectAllDevices = () => { selectedDevices.value = devices.value.map(d => d.id); };
+
+                const addLog = (type, device, script, msg) => {
+                    logs.value.push({ time: new Date().toLocaleTimeString(), type, device, script, msg });
+                    nextTick(() => { if (consoleRef.value) consoleRef.value.scrollTop = consoleRef.value.scrollHeight; });
+                };
+
+                const formatTime = (timeStr) => {
+                    if (!timeStr) return '未知';
+                    const date = new Date(timeStr);
+                    const now = new Date();
+                    const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24));
+                    if (diffDays === 0) return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+                    else if (diffDays === 1) return '昨天';
+                    else return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+                };
+
+                const formatSize = (bytes) => {
+                    if (!bytes) return '0 B';
+                    if (bytes < 1024) return bytes + ' B';
+                    return (bytes / 1024).toFixed(1) + ' KB';
+                };
+
+                const getDeviceModel = (deviceId) => {
+                    const dev = devices.value.find(d => d.id === deviceId);
+                    return dev ? dev.model : "Unknown Device";
+                };
+
+                const getDisplayOrder = (deviceId) => {
+                    const dev = devices.value.find(d => d.id === deviceId);
+                    return dev ? dev.displayOrder : "?";
+                };
+
+                const getAggregateStatus = (scriptPath) => {
+                    const results = detailedResults[scriptPath];
+                    if (!results || Object.keys(results).length === 0) return null;
+                    const values = Object.values(results);
+                    if (values.includes('RUNNING')) return 'RUNNING';
+                    if (values.includes('FAIL')) return 'FAIL';
+                    if (values.includes('PASS')) return 'PASS';
+                    return null;
+                };
+
+                const updateDeviceStatus = (scriptPath, deviceId, status) => {
+                    if (!detailedResults[scriptPath]) detailedResults[scriptPath] = {};
+                    detailedResults[scriptPath][deviceId] = status;
+                };
+
+                const executeScriptOnDevice = async (scriptPath, scriptName, deviceId) => {
+                    try {
+                        const scriptRes = await axios.get(`${SERVER_API}/scripts/content`, { params: { path: scriptPath } });
+                        if (!scriptRes.data.content) throw new Error("脚本内容为空");
+                        const runRes = await axios.post(`${LOCAL_API}/run`, {
+                            script_content: scriptRes.data.content,
+                            device_id: deviceId
+                        });
+                        const output = runRes.data.stdout + (runRes.data.stderr ? `\n[STDERR]\n${runRes.data.stderr}` : "");
+                        addLog(runRes.data.status, deviceId, scriptName, output);
+                        return runRes.data.status;
+                    } catch (e) {
+                        addLog('ERROR', deviceId, scriptName, "Error: " + e.message);
+                        return 'FAIL';
+                    }
+                };
+
+                const runBatch = async () => {
+                    if (!canBatchRun.value) return;
+                    isTestRunning.value = true;
+                    logs.value = [];
+                    selectedScripts.value.forEach(s => {
+                        if (!s.isFolder) {
+                            selectedDevices.value.forEach(devId => updateDeviceStatus(s.path, devId, 'RUNNING'));
+                        }
+                    });
+                    const tasks = [];
+                    for (const script of selectedScripts.value) {
+                        if (script.isFolder) continue;
+                        for (const deviceId of selectedDevices.value) {
+                            const p = executeScriptOnDevice(script.path, script.name, deviceId)
+                                .then(result => updateDeviceStatus(script.path, deviceId, result));
+                            tasks.push(p);
+                        }
+                    }
+                    addLog('INFO', 'SYSTEM', 'BATCH', `🚀 开始执行: ${tasks.length} 个任务...`);
+                    activeTasks.value = tasks.length;
+                    await Promise.allSettled(tasks);
+                    
+                    const failures = [];
+                    selectedScripts.value.forEach(script => {
+                        if (script.isFolder) return;
+                        const scriptResults = detailedResults[script.path];
+                        if (scriptResults) {
+                            selectedDevices.value.forEach(deviceId => {
+                                if (scriptResults[deviceId] === 'FAIL') {
+                                    // 修改：错误报告中增加机号
+                                    failures.push(`❌ [${getDisplayOrder(deviceId)}号机 (${getDeviceModel(deviceId)})] ${script.name}`);
+                                }
+                            });
+                        }
+                    });
+                    if (failures.length > 0) addLog('ERROR', 'SYSTEM', 'REPORT', `⚠️ 测试完成，发现 ${failures.length} 个失败项：\n${failures.join('\n')}`);
+                    else addLog('INFO', 'SYSTEM', 'DONE', "✅ 所有测试已完成，全部通过！");
+                    
+                    activeTasks.value = 0;
+                    isTestRunning.value = false;
+                };
+
+                const runSingle = async (row) => {
+                    if (selectedDevices.value.length === 0) return ElementPlus.ElMessage.warning("请选择设备");
+                    selectedDevices.value.forEach(devId => updateDeviceStatus(row.path, devId, 'RUNNING'));
+                    isTestRunning.value = true;
+                    activeTasks.value = selectedDevices.value.length;
+                    const tasks = selectedDevices.value.map(deviceId => 
+                        executeScriptOnDevice(row.path, row.name, deviceId).then(res => updateDeviceStatus(row.path, deviceId, res))
+                    );
+                    await Promise.allSettled(tasks);
+                    activeTasks.value = 0;
+                    isTestRunning.value = false;
+                };
+
+                const handleSelectionChange = (val) => { selectedScripts.value = val.filter(i => !i.isFolder); };
+                const handleRowClick = (row, column, event) => { if (row.isFolder) event.stopPropagation(); };
+                const handleSelect = (selection, row) => {
+                    if (row.isFolder && row.children) {
+                        const isSelected = selection.includes(row);
+                        row.children.forEach(child => scriptTableRef.value.toggleRowSelection(child, isSelected));
+                    }
+                };
+                const handleSelectAll = (selection) => {
+                    const isAllSelected = selection.length > 0;
+                    sortedTreeData.value.forEach(row => {
+                        if (row.isFolder && row.children) {
+                            row.children.forEach(child => scriptTableRef.value.toggleRowSelection(child, isAllSelected));
+                        }
+                    });
+                };
+
+                // --- 补充缺失的函数定义 ---
+                const handleLogin = () => {
+                    if (loginForm.username === 'admin' && loginForm.password === '123456') {
+                        isAdmin.value = true; showLoginDialog.value = false;
+                        ElementPlus.ElMessage.success("登录成功");
+                    } else { ElementPlus.ElMessage.error("账号或密码错误"); }
+                };
+
+                const handleFileChange = async (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    formData.append('category', uploadCategory.value);
+                    try {
+                        await axios.post(`${SERVER_API}/scripts/upload`, formData);
+                        ElementPlus.ElMessage.success("上传成功");
+                        loadData();
+                    } catch (err) { ElementPlus.ElMessage.error("上传失败"); }
+                };
+
+                const createFolder = async () => {
+                    if (!newFolderName.value) return;
+                    try {
+                        await axios.post(`${SERVER_API}/folders`, { name: newFolderName.value });
+                        showFolderDialog.value = false;
+                        newFolderName.value = "";
+                        loadData();
+                    } catch { ElementPlus.ElMessage.error("创建失败"); }
+                };
+
+                const deleteFolder = async (name) => {
+                    try {
+                        await axios.delete(`${SERVER_API}/folders/${name}`);
+                        loadData();
+                    } catch { ElementPlus.ElMessage.error("删除失败"); }
+                };
+
+                const batchDeleteScripts = async () => {
+                    if (selectedScripts.value.length === 0) return;
+                    try {
+                        await axios.post(`${SERVER_API}/scripts/batch-delete`, { paths: selectedScripts.value.map(s => s.path) });
+                        loadData();
+                    } catch { ElementPlus.ElMessage.error("删除失败"); }
+                };
+                
+                const handleSortChange = () => {};
+
+                const canBatchRun = computed(() => agentConnected.value && selectedDevices.value.length > 0 && selectedScripts.value.length > 0);
+                const logStatusText = computed(() => activeTasks.value > 0 ? `Running (${activeTasks.value} tasks)...` : 'Idle');
+                
+                // 修改：控制台日志显示机号
+                const consoleHtml = computed(() => logs.value.map(log => {
+                    let color = '#d4d4d4';
+                    if (log.type === 'PASS') color = '#67c23a';
+                    if (log.type === 'FAIL' || log.type === 'ERROR') color = '#f56c6c';
+                    if (log.type === 'INFO') color = '#409eff';
+                    const safeMsg = (log.msg || "").trim().replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    
+                    if (log.device === 'SYSTEM') {
+                        return `<div class="log-entry">
+                                    <div class="log-header">
+                                        <span class="log-time">[${log.time}]</span>
+                                        <span class="console-tag" style="background:${color}">${log.type}</span>
+                                        <span class="console-tag" style="background:#909399">${log.script}</span>
+                                    </div>
+                                    <div class="log-body" style="white-space: pre-wrap; color:${color};">${safeMsg}</div>
+                                </div>`;
+                    }
+                    
+                    const dev = devices.value.find(d => d.id === log.device);
+                    const devLabel = dev ? `${dev.displayOrder}号机 (${dev.model})` : log.device;
+                    
+                    return `<div class="log-entry">
+                        <div class="log-header">
+                            <span class="log-time">[${log.time}]</span>
+                            <span class="console-tag" style="background:${color}">${log.type}</span>
+                            <span class="console-tag" style="background:#e6a23c">${devLabel}</span>
+                            <span class="console-tag" style="background:#909399">${log.script}</span>
+                        </div>
+                        <div class="log-body" style="color:${color === '#409eff' ? '#ccc' : color};">${safeMsg}</div>
+                    </div>`;
+                }).join(''));
+
+                onMounted(() => {
+                    loadData();
+                    checkAgent();
+                    setInterval(checkAgent, 3000);
+                });
+
+                return {
+                    isAdmin, showLoginDialog, loginForm, handleLogin, logout: () => isAdmin.value = false,
+                    showFolderDialog, newFolderName, createFolder, deleteFolder, folders, uploadCategory,
+                    agentConnected, devices, selectedDevices, selectAllDevices,
+                    treeData, sortedTreeData, selectedScripts, searchQuery, listLoading,
+                    isTestRunning, canBatchRun, detailedResults, getAggregateStatus, getDeviceModel, getDisplayOrder,
+                    logs, consoleHtml, consoleRef, logStatusText, scriptTableRef,
+                    sortBy, sortDesc, formatTime, formatSize,
+                    loadData, handleSelectionChange, handleRowClick, runBatch, runSingle,
+                    downloadAgent: (p) => window.open(`${window.location.origin}/download/agent/${p}`, '_blank'),
+                    clearConsole: () => logs.value = [],
+                    handleSelect, handleSelectAll,
+                    handleSortChange, batchDeleteScripts, handleFileChange // 确保返回所有函数
+                };
+            }
+        });
+
+        for (const [key, comp] of Object.entries(ElementPlusIconsVue)) app.component(key, comp);
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>

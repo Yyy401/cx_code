@@ -1,0 +1,22 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 虚拟环境
+venv/
+.venv/
+env/
+
+# 打包文件
+dist/
+build/
+*.spec
+
+# 项目临时文件
+temp_*.py
+*.log
+
+# 静态资源 (如果太大不建议放 git，视情况而定)
+server/static/*.exe
+server/static/Agent_Linux

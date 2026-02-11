@@ -1,0 +1,8 @@
+```text
+fastapi
+uvicorn
+requests
+uiautomator2
+pillow
+retry
+pyinstaller
